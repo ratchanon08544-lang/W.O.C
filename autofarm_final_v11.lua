@@ -81,16 +81,7 @@ local function wantBoxes()
 local m=CFG.CarryModes[boxMode]; if m.count then return m.count end
 for _,e in ipairs(CFG.LvBoxes) do if (getLevel() or 0)>=e[1] then return e[2] end end; return 2
 end
-local function reqServer(a) pcall(function()
-	local res=RS.Remotes.Request:InvokeServer(unpack(a))
-	if a[1]=="bank.transfer" and type(res)=="table" then -- ถ้าเซิร์ฟตอบยอดฝากกลับมา ให้จำไว้
-		for _,t in ipairs({res,type(res.data)=="table" and res.data or {}}) do
-			for _,k in ipairs({"bank","Bank","bankBalance","BankBalance","balance","Balance"}) do
-				if type(t[k])=="number" then AF.bank=t[k] end
-			end
-		end
-	end
-end) end
+local function reqServer(a) pcall(function() RS.Remotes.Request:InvokeServer(unpack(a)) end) end
 local function getMoney()
 	local best,bestX
 	for _,d in ipairs(player.PlayerGui:GetDescendants()) do if d:IsA("TextLabel") and d.Visible then
@@ -499,7 +490,6 @@ end
 local TS=S"TweenService"
 AF.lang,AF.texts,AF.earned,AF.resets = "th",{},0,0
 AF.EN={
-["เงินฝากใน ATM (แตะเพื่อคัดลอกข้อมูลตรวจสอบ)"]="ATM balance (tap to copy debug info)",["ยังอ่านไม่ได้"]="Not readable yet",
 ["ตัวละครกำลังทำอะไร"]="Current action",["รีเซ็ตตัวละครถ้าเงินไม่เข้าใน 1 นาที"]="Reset if no money for 1 minute",["คนในเซิร์ฟเวอร์"]="Players in server",
 ["กำลังรีเซ็ตตัวละคร"]="Resetting character",["ปิดระบบฟาร์มอยู่"]="Auto farm is off",["กำลังรอเกิดใหม่"]="Waiting to respawn",["กำลังเดินไปจุดเริ่มต้น"]="Going to start point",
 ["กำลังรับงาน"]="Taking the job",["กำลังเดินไปรับงาน"]="Going to the job",["กำลังฟาร์ม : รับกล่อง"]="Farming: picking up box",["กำลังฟาร์ม : เดินไปรับกล่อง"]="Farming: going to boxes",
@@ -627,50 +617,6 @@ do
 		return val,f
 	end
 	local act=card(curPage,"ตัวละครกำลังทำอะไร",{Size=UDim2.new(1,-4,0,62),LayoutOrder=nxt()})
-	local bankVal,bf=card(curPage,"เงินฝากใน ATM (แตะเพื่อคัดลอกข้อมูลตรวจสอบ)",{Size=UDim2.new(1,-4,0,62),LayoutOrder=nxt()})
-	do
-		local function isBank(n) n=n:lower(); return n:find("bank") or n:find("atm") or n:find("balance") end
-		local function related(d) -- ชื่อตัวเองหรือชั้นบน ๆ เกี่ยวกับธนาคาร
-			while d and d~=player do if d.Name=="HoodSideAutoFarmUI" then return false end; if isBank(d.Name) then return true end; d=d.Parent end
-		end
-		local function read()
-			for k,v in pairs(player:GetAttributes()) do if isBank(k) and type(v)=="number" then return v end end
-			for _,d in ipairs(player:GetDescendants()) do
-				if (d:IsA("IntValue") or d:IsA("NumberValue")) and related(d) then return d.Value end
-				if d:IsA("TextLabel") and related(d) then
-					local n=d.Text:match("%$%s*([%d,]+)")
-					if n and (d.Name:lower():find("balance") or d.Text:lower():find("balance") or d.Text:find("ยอด")) then return tonumber((n:gsub(",",""))) end
-				end
-			end
-		end
-		task.spawn(function()
-			repeat
-				local ok,v=pcall(read)
-				if ok and v then AF.bank=v end
-				bankVal.Text=AF.bank and ("$"..math.floor(AF.bank)) or AF.tr("ยังอ่านไม่ได้")
-				task.wait(2)
-			until not bf.Parent
-		end)
-		local b=mk("TextButton",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Text="",ZIndex=3,Parent=bf})
-		b.MouseButton1Click:Connect(function()
-			local out={"[AF] bank info"}
-			for k,v in pairs(player:GetAttributes()) do table.insert(out,"attr "..k.." = "..tostring(v)) end
-			for _,root in ipairs({player,RS}) do
-				for _,d in ipairs(root:GetDescendants()) do
-					if #out<150 and isBank(d.Name) then
-						table.insert(out,d.ClassName.." "..d:GetFullName())
-						for _,c in ipairs(d:GetDescendants()) do
-							if #out<150 and (c:IsA("TextLabel") or c:IsA("ValueBase")) then table.insert(out,"  "..c.Name.." = "..tostring(c:IsA("TextLabel") and c.Text or c.Value)) end
-						end
-					end
-				end
-			end
-			local txt=table.concat(out,"\n"); warn(txt)
-			local cp=setclipboard or toclipboard
-			local ok=cp and pcall(cp,txt)
-			bankVal.Text=AF.tr(ok and "✓ คัดลอกแล้ว" or "พิมพ์ไว้ใน Console แล้ว")
-		end)
-	end
 	local timer,tf=card(curPage,"รีเซ็ตตัวละครถ้าเงินไม่เข้าใน 1 นาที",{Size=UDim2.new(1,-4,0,70),LayoutOrder=nxt()})
 	local barBg=mk("Frame",{Size=UDim2.new(1,-24,0,6),Position=UDim2.new(0,12,1,-12),BackgroundColor3=CARD2,BorderSizePixel=0,Parent=tf},3)
 	local bar=mk("Frame",{Size=UDim2.fromScale(1,1),BackgroundColor3=ON,BorderSizePixel=0,Parent=barBg},3)
@@ -1029,3 +975,193 @@ task.spawn(function()
 		end
 	end
 end)
+
+
+-- ===== ฟาร์มร้านกาแฟ (วางต่อท้ายสุดของ autofarm_final_v10.lua) =====
+;(function()
+local Http,UIS = S"HttpService",S"GuiService"
+local FILE="hood_cafe_points.json"
+local pts,on,token,lastReport = {},false,0,"ยังไม่เคยเจอมินิเกม"
+CFG.TapLead=40 -- แตะล่วงหน้า (มิลลิวินาที)
+
+pcall(function()
+	for k,v in pairs(Http:JSONDecode(readfile(FILE))) do pts[tonumber(k)]=V3(v[1],v[2],v[3]) end
+end)
+local function save()
+	pcall(function()
+		local t={}; for k,v in pairs(pts) do t[tostring(k)]={v.X,v.Y,v.Z} end
+		writefile(FILE,Http:JSONEncode(t))
+	end)
+end
+
+-- ไม่ให้ปุ่มสมัครงานที่จุด 2 ถูกปรับเป็นกดทันที
+local oldIsJob=isJobPrompt
+isJobPrompt=function(pr)
+	local p=pr and instPos(pr.Parent)
+	if on and p and pts[2] and (p-pts[2]).Magnitude<15 then return true end
+	return oldIsJob(pr)
+end
+
+local function coffeePrompt()
+	local _,hrp=getChar(); if not hrp then return end
+	local best,bd
+	for _,pr in ipairs(prompts) do
+		local p=pr.Parent and pr.Enabled and pr:IsDescendantOf(workspace) and instPos(pr.Parent)
+		if p and pr.ActionText:lower():find("make coffee",1,true) then
+			local d=(p-(pts[3] or hrp.Position)).Magnitude
+			if d<(bd or math.huge) then best,bd=pr,d end
+		end
+	end
+	return best
+end
+
+local function gameGui()
+	for _,d in ipairs(player.PlayerGui:GetDescendants()) do
+		if d:IsA("TextLabel") and d.Text:lower():find("ring reaches",1,true) and shown(d) then
+			return d:FindFirstAncestorWhichIsA("LayerCollector")
+		end
+	end
+end
+local function colorOf(o)
+	local st=o:FindFirstChildOfClass("UIStroke")
+	if st then return st.Color,st.Thickness,true end
+	if o:IsA("ImageLabel") or o:IsA("ImageButton") then return o.ImageColor3,0,false end
+	return o.BackgroundColor3,0,false
+end
+local function isGold(c) return c.R>0.8 and c.G>0.55 and c.B<0.55 end
+local function center(o) return o.AbsolutePosition+o.AbsoluteSize/2 end
+
+local function tap(o)
+	local p=center(o)
+	local g=o:FindFirstAncestorWhichIsA("ScreenGui")
+	if g and not g.IgnoreGuiInset then p+=UIS:GetGuiInset() end
+	VIM:SendMouseButtonEvent(p.X,p.Y,0,true,game,0)
+	task.delay(0.04,function() VIM:SendMouseButtonEvent(p.X,p.Y,0,false,game,0) end)
+end
+
+local function playRing(gui,my)
+	local first,prev,prevT,report = {},nil,0,{}
+	local t0=tick()
+	while on and my==token and tick()-t0<6 and gui.Parent do
+		RunService.RenderStepped:Wait()
+		local list={}
+		for _,o in ipairs(gui:GetDescendants()) do
+			if o:IsA("GuiObject") and shown(o) then
+				local s=o.AbsoluteSize
+				if s.X>=60 and math.abs(s.X-s.Y)<4 then
+					local col,th,hasStroke=colorOf(o)
+					if not first[o] then
+						first[o]=s.X
+						report[#report+1]=("%s size=%.0f stroke=%s color=%.2f,%.2f,%.2f"):format(o:GetFullName(),s.X,tostring(hasStroke),col.R,col.G,col.B)
+						lastReport=table.concat(report,"\n")
+					end
+					list[#list+1]={o=o,size=s.X+th,col=col,stroke=hasStroke,shrunk=first[o]-s.X}
+				end
+			end
+		end
+		local gold,score
+		for _,e in ipairs(list) do
+			local n=e.o.Name:lower()
+			if e.shrunk<2 and (isGold(e.col) or n:find("gold") or n:find("target")) then
+				local sc=(e.stroke and 10000 or 0)+e.size
+				if not score or sc>score then gold,score=e,sc end
+			end
+		end
+		if gold then
+			local ring
+			for _,e in ipairs(list) do
+				if e.shrunk>4 and (center(e.o)-center(gold.o)).Magnitude<30 and (not ring or e.size>ring.size) then ring=e end
+			end
+			if ring then
+				local now=tick()
+				local speed=(prev and now>prevT) and math.max(0,(prev-ring.size)/(now-prevT)) or 0
+				prev,prevT=ring.size,now
+				if ring.size-speed*CFG.TapLead/1000<=gold.size then tap(gold.o); return true end
+			end
+		end
+	end
+	return false
+end
+
+local function goTo(i,pos,my)
+	state="CAFE_"..i; calcPath(pos)
+	while on and my==token do
+		task.wait(0.15)
+		local _,hrp=getChar()
+		if hrp and not pathing and flat(pos,hrp.Position)<=CFG.ArriveDist then return true end
+	end
+	return false
+end
+
+local function run(my)
+	if not goTo(1,pts[1],my) then return end
+	if not goTo(2,pts[2],my) then return end
+	while on and my==token and not hasJob(true) do
+		local _,hrp=getChar()
+		local pr=hrp and findPrompt(hrp.Position,pts[2],28)
+		if pr then holdPrompt(pr) end
+		task.wait(1.5)
+	end
+	local p3=pts[3]
+	if not p3 then local pr=coffeePrompt(); p3=pr and instPos(pr.Parent) end
+	if not p3 then warn("[CAFE] ไม่เจอเครื่องชงกาแฟ ให้ตั้งจุด 3"); return end
+	if not goTo(3,p3,my) then return end
+	while on and my==token do
+		local pr=coffeePrompt()
+		if pr then press(pr,origHold[pr] or 0.5) end
+		local t0,gui=tick(),nil
+		repeat task.wait(0.1); gui=gameGui() until gui or tick()-t0>3 or my~=token
+		if gui and playRing(gui,my) then state="CAFE_DONE"; return end
+		task.wait(1)
+	end
+end
+
+local oldSetFarm=setFarm
+local function start()
+	token+=1; local my=token
+	running=true; applyHold(); resetCarry()
+	for _,p in ipairs(doors) do applyDoorPass(p) end
+	task.spawn(run,my)
+end
+local function stop()
+	on=false; token+=1; oldSetFarm(false)
+end
+-- ตายแล้วเกิดใหม่ หรือกดปิด Auto Farm ให้ทำงานถูกโหมด
+setFarm=function(v)
+	if on then
+		if v then start() else stop() end
+	else oldSetFarm(v) end
+end
+
+task.spawn(function() -- ปิดการรีเซ็ตเพราะเงินไม่เข้า ระหว่างโหมดกาแฟ
+	while task.wait(0.2) do if on then moneyAt=tick() end end
+end)
+
+curPage=pages[2]
+toggle("ฟาร์มร้านกาแฟ",function() return on end,function(v)
+	if v then
+		if not (pts[1] and pts[2]) then warn("[CAFE] ตั้งจุด 1 และ 2 ก่อน"); lbl.Text="ตั้งจุด 1 และ 2 ก่อน"; return end
+		if running then oldSetFarm(false) end
+		on=true; start()
+	else stop() end
+	syncUI()
+end)
+local function button(text,fn)
+	local r=row(34)
+	local b=mk("TextButton",{Size=UDim2.new(1,0,1,0),BackgroundTransparency=1,Text=text,TextSize=12,Parent=r})
+	b.MouseButton1Click:Connect(function() fn(b) end)
+end
+for i,name in ipairs({"จุด 1 (จุดแรก)","จุด 2 (สมัครงาน)","จุด 3 (เครื่องชง)"}) do
+	button((pts[i] and "✓ " or "")..name.." : กดเพื่อบันทึกที่ยืนอยู่",function(b)
+		local _,hrp=getChar(); if not hrp then return end
+		pts[i]=hrp.Position; save()
+		b.Text=("✓ %s (%.0f, %.0f, %.0f)"):format(name,hrp.Position.X,hrp.Position.Y,hrp.Position.Z)
+	end)
+end
+numBox("แตะล่วงหน้า (ms)","TapLead")
+button("คัดลอกข้อมูลมินิเกม",function(b)
+	warn(lastReport)
+	local cp=setclipboard or toclipboard
+	b.Text=(cp and pcall(cp,lastReport)) and "✓ คัดลอกแล้ว" or "พิมพ์ไว้ใน Console แล้ว"
+end)
+end)()
