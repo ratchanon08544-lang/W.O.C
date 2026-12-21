@@ -1,0 +1,274 @@
+-- [[ POTATO FPS BOOSTER UI - DELTA + ID 87645451407446 ]] --
+local Players = game:GetService("Players")
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+local UserInputService = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+local ContentProvider = game:GetService("ContentProvider")
+
+local ASSET_ID = "87645451407446"
+local IMAGE_CANDIDATES = {
+    "rbxthumb://type=Asset&id=" .. ASSET_ID .. "&w=420&h=420",
+    "rbxassetid://" .. ASSET_ID,
+}
+
+local function getGuiParent()
+    if typeof(gethui) == "function" then
+        local ok, hui = pcall(gethui)
+        if ok and hui then return hui end
+    end
+    local ok, cg = pcall(function() return CoreGui end)
+    if ok and cg then return cg end
+    local lp = Players.LocalPlayer
+    return lp and lp:WaitForChild("PlayerGui", 5)
+end
+
+local parentGui = getGuiParent()
+if not parentGui then return end
+
+local old = parentGui:FindFirstChild("PotatoBoosterUI")
+if old then old:Destroy() end
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "PotatoBoosterUI"
+screenGui.ResetOnSpawn = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.DisplayOrder = 999999
+
+local okParent = pcall(function()
+    screenGui.Parent = parentGui
+end)
+if not okParent then
+    screenGui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+end
+
+pcall(function()
+    if syn and syn.protect_gui then
+        syn.protect_gui(screenGui)
+    elseif protect_gui then
+        protect_gui(screenGui)
+    end
+end)
+
+local isBoosting = false
+
+-- กล่องสี่เหลี่ยมมุมมน (ลากย้ายได้)
+local cardBtn = Instance.new("TextButton")
+cardBtn.Name = "PotatoCard"
+cardBtn.Size = UDim2.new(0, 86, 0, 86)
+cardBtn.Position = UDim2.new(0.06, 0, 0.32, 0)
+cardBtn.BackgroundColor3 = Color3.fromRGB(36, 36, 40)
+cardBtn.Text = ""
+cardBtn.AutoButtonColor = false
+cardBtn.Active = true
+cardBtn.ClipsDescendants = true
+cardBtn.Parent = screenGui
+
+local cardCorner = Instance.new("UICorner")
+cardCorner.CornerRadius = UDim.new(0, 16)
+cardCorner.Parent = cardBtn
+
+local cardStroke = Instance.new("UIStroke")
+cardStroke.Thickness = 3
+cardStroke.Color = Color3.fromRGB(150, 150, 150)
+cardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+cardStroke.Parent = cardBtn
+
+-- รูปภาพหลัก
+local iconImage = Instance.new("ImageLabel")
+iconImage.Name = "CustomIcon"
+iconImage.Size = UDim2.new(1, 0, 1, 0)
+iconImage.BackgroundTransparency = 1
+iconImage.ScaleType = Enum.ScaleType.Crop
+iconImage.Parent = cardBtn
+
+-- รูปสำรองถ้าโหลด ID ไม่ขึ้น
+local fallbackLabel = Instance.new("TextLabel")
+fallbackLabel.Size = UDim2.new(1, 0, 1, -22)
+fallbackLabel.BackgroundTransparency = 1
+fallbackLabel.Text = "🥔"
+fallbackLabel.TextSize = 38
+fallbackLabel.Visible = false
+fallbackLabel.Parent = cardBtn
+
+-- แถบสถานะด้านล่าง
+local statusBar = Instance.new("TextLabel")
+statusBar.Size = UDim2.new(1, 0, 0, 22)
+statusBar.Position = UDim2.new(0, 0, 1, -22)
+statusBar.BackgroundColor3 = Color3.fromRGB(15, 15, 18)
+statusBar.BackgroundTransparency = 0.25
+statusBar.Text = "FPS: OFF"
+statusBar.TextColor3 = Color3.fromRGB(235, 235, 235)
+statusBar.TextSize = 12
+statusBar.Font = Enum.Font.GothamBold
+statusBar.Parent = cardBtn
+
+-- ลองโหลดรูปอัตโนมัติ
+task.spawn(function()
+    local loaded = false
+    for _, url in ipairs(IMAGE_CANDIDATES) do
+        iconImage.Image = url
+        local ok = pcall(function()
+            ContentProvider:PreloadAsync({iconImage})
+        end)
+        task.wait(0.8)
+        if ok and iconImage.IsLoaded then
+            loaded = true
+            break
+        end
+    end
+    if not loaded then
+        iconImage.Visible = false
+        fallbackLabel.Visible = true
+    end
+end)
+
+-- ลากย้ายแยกจากการกดสลับสถานะ
+do
+    local dragging = false
+    local moved = false
+    local dragInput, dragStart, startPos
+
+    cardBtn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            moved = false
+            dragStart = input.Position
+            startPos = cardBtn.Position
+
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+
+    cardBtn.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then
+            local delta = input.Position - dragStart
+            if delta.Magnitude > 8 then
+                moved = true
+            end
+            cardBtn.Position = UDim2.new(
+                startPos.X.Scale, startPos.X.Offset + delta.X,
+                startPos.Y.Scale, startPos.Y.Offset + delta.Y
+            )
+        end
+    end)
+
+    cardBtn.MouseButton1Click:Connect(function()
+        if moved then return end
+
+        isBoosting = not isBoosting
+        if isBoosting then
+            cardStroke.Color = Color3.fromRGB(0, 255, 127)
+            statusBar.Text = "FPS: ON ⚡"
+            statusBar.TextColor3 = Color3.fromRGB(0, 255, 127)
+            startBoostLoop()
+        else
+            cardStroke.Color = Color3.fromRGB(150, 150, 150)
+            statusBar.Text = "FPS: OFF"
+            statusBar.TextColor3 = Color3.fromRGB(235, 235, 235)
+        end
+    end)
+end
+
+-- ตรวจจับต้นไม้/ใบไม้
+local treeKeywords = {"tree", "leaf", "leaves", "bush", "grass", "plant", "foliage", "wood", "branch", "vine"}
+
+local function isTreeOrLeaf(obj)
+    local name = string.lower(obj.Name)
+    for _, keyword in ipairs(treeKeywords) do
+        if string.find(name, keyword, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+local function optimizeLighting()
+    pcall(function()
+        Lighting.GlobalShadows = false
+        Lighting.FogEnd = 9e9
+        Lighting.FogStart = 9e9
+        Lighting.Brightness = 1.5
+    end)
+
+    for _, v in ipairs(Lighting:GetChildren()) do
+        if v:IsA("PostEffect") or v:IsA("Atmosphere") or v:IsA("Sky") then
+            pcall(function() v:Destroy() end)
+        end
+    end
+
+    local terrain = Workspace:FindFirstChildOfClass("Terrain")
+    if terrain then
+        pcall(function()
+            terrain.WaterWaveSize = 0
+            terrain.WaterWaveSpeed = 0
+            terrain.WaterReflectance = 0
+            terrain.WaterTransparency = 0
+            if typeof(sethiddenproperty) == "function" then
+                sethiddenproperty(terrain, "Decoration", false)
+            end
+        end)
+    end
+end
+
+local function cleanObject(obj)
+    if (obj:IsA("BasePart") or obj:IsA("Model")) and isTreeOrLeaf(obj) then
+        obj:Destroy()
+        return
+    end
+
+    if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Smoke") or obj:IsA("Fire") or obj:IsA("Sparkles") or obj:IsA("Beam") then
+        obj.Enabled = false
+        obj:Destroy()
+        return
+    end
+
+    if obj:IsA("Decal") or obj:IsA("Texture") then
+        obj:Destroy()
+        return
+    end
+
+    if obj:IsA("BasePart") then
+        if obj.Material ~= Enum.Material.SmoothPlastic then
+            obj.Material = Enum.Material.SmoothPlastic
+        end
+        local gray = Color3.fromRGB(163, 162, 165)
+        if obj.Color ~= gray then
+            obj.Color = gray
+        end
+        if obj.Reflectance ~= 0 then obj.Reflectance = 0 end
+        if obj.CastShadow ~= false then obj.CastShadow = false end
+    end
+end
+
+local loopRunning = false
+function startBoostLoop()
+    if loopRunning then return end
+    loopRunning = true
+
+    task.spawn(function()
+        while isBoosting do
+            optimizeLighting()
+            local descendants = Workspace:GetDescendants()
+            for i, obj in ipairs(descendants) do
+                if not isBoosting then break end
+                pcall(cleanObject, obj)
+                if i % 200 == 0 then
+                    task.wait()
+                end
+            end
+            task.wait(0.5)
+        end
+        loopRunning = false
+    end)
+end
